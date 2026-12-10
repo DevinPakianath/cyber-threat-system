@@ -42,20 +42,29 @@ app.use(helmet());
 // =========================
 // CORS — explicitly listed origins only
 // =========================
-const allowedOrigins = process.env.CORS_ORIGIN
-  ? process.env.CORS_ORIGIN.split(",").map((o) => o.trim())
+const TRUSTED_ORIGINS = [
+  "https://frontend-react-steel.vercel.app",
+  "https://localhost",
+  "capacitor://localhost",
+  "http://localhost:3000",
+  "https://cyber-threat-system.vercel.app",
+];
+
+const envOrigins = process.env.CORS_ORIGIN
+  ? process.env.CORS_ORIGIN.split(",")
+      .map((o) => o.trim().replace(/\/+$/, ""))
+      .filter(Boolean)
   : [];
 
-if (process.env.NODE_ENV !== "production") {
-  allowedOrigins.push("http://localhost:3000");
-}
+const allowedOrigins = new Set([...TRUSTED_ORIGINS, ...envOrigins]);
 
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow server-to-server / health-check calls that carry no Origin header.
+      // Allow server-to-server / native mobile / health-check calls with no Origin header.
       if (!origin) return callback(null, true);
-      if (allowedOrigins.includes(origin)) return callback(null, true);
+      const normalizedOrigin = origin.trim().replace(/\/+$/, "");
+      if (allowedOrigins.has(normalizedOrigin)) return callback(null, true);
       callback(new Error(`CORS: origin '${origin}' not allowed`));
     },
     credentials: true,

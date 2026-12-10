@@ -1,10 +1,15 @@
-import React, { useCallback } from "react";
-import { FiShield, FiLogOut, FiUserCheck } from "react-icons/fi";
+import React, { useCallback, useEffect, useState } from "react";
+import { FiShield, FiLogOut, FiUserCheck, FiRefreshCw } from "react-icons/fi";
+import API from "./services/api";
+import LogsTable from "./components/LogsTable";
 import SettingsView from "./views/SettingsView";
 import "./styles/Dashboard.css";
 
 function EmployeePortal({ setIsLoggedIn }) {
   const username = localStorage.getItem("username") || "Employee";
+  const [myLogs, setMyLogs] = useState([]);
+  const [logsLoading, setLogsLoading] = useState(false);
+  const [logsError, setLogsError] = useState("");
 
   const logout = useCallback(() => {
     localStorage.removeItem("token");
@@ -13,6 +18,27 @@ function EmployeePortal({ setIsLoggedIn }) {
     localStorage.removeItem("role");
     setIsLoggedIn(false);
   }, [setIsLoggedIn]);
+
+  const fetchMyLogs = useCallback(async () => {
+    setLogsLoading(true);
+    setLogsError("");
+    try {
+      const res = await API.get("/logs/my?limit=25");
+      setMyLogs(res.data.logs || []);
+    } catch (err) {
+      if (err.response?.status === 401) {
+        logout();
+      } else {
+        setLogsError("Personal login activity unavailable.");
+      }
+    } finally {
+      setLogsLoading(false);
+    }
+  }, [logout]);
+
+  useEffect(() => {
+    fetchMyLogs();
+  }, [fetchMyLogs]);
 
   return (
     <div className="app-layout" style={{ minHeight: "100vh", backgroundColor: "var(--bg-base, #020817)" }}>
@@ -84,6 +110,29 @@ function EmployeePortal({ setIsLoggedIn }) {
               Your account security is actively monitored by CTI Guard. You can update your credentials and view your security profile below.
             </p>
           </div>
+        </div>
+
+        {/* ── PERSONAL LOGIN ACTIVITY ────────── */}
+        <div style={{ marginBottom: "24px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "12px" }}>
+            <h2 style={{ fontSize: "16px", fontWeight: "700", color: "#f8fafc", margin: 0 }}>
+              My Recent Login Activity
+            </h2>
+            <button
+              className={`icon-btn${logsLoading ? " spinning" : ""}`}
+              onClick={fetchMyLogs}
+              disabled={logsLoading}
+              aria-label="Refresh personal logs"
+            >
+              <FiRefreshCw />
+              <span className="btn-label">{logsLoading ? "Loading…" : "Refresh"}</span>
+            </button>
+          </div>
+          {logsError ? (
+            <p style={{ fontSize: "13px", color: "#94a3b8" }}>{logsError}</p>
+          ) : (
+            <LogsTable logs={myLogs} />
+          )}
         </div>
 
         {/* ── SETTINGS / PROFILE CONTENT ─────── */}

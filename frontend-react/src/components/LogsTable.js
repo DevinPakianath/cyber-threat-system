@@ -17,7 +17,13 @@ function LogsTable({ logs }) {
   const visible = useMemo(() => {
     return logs.filter(l => {
       const matchFilter = filter === "All" || l.riskStatus === filter;
-      const matchSearch = !search || l.ip?.includes(search) || l.location?.toLowerCase().includes(search.toLowerCase());
+      const q = search.toLowerCase();
+      const matchSearch =
+        !search ||
+        l.ip?.includes(search) ||
+        l.location?.toLowerCase().includes(q) ||
+        l.userId?.username?.toLowerCase().includes(q) ||
+        l.userId?.email?.toLowerCase().includes(q);
       return matchFilter && matchSearch;
     });
   }, [logs, filter, search]);
@@ -66,6 +72,7 @@ function LogsTable({ logs }) {
         <table className="logs-table">
           <thead>
             <tr>
+              <th>User</th>
               <th>IP Address</th>
               <th>Location</th>
               <th>Status</th>
@@ -81,10 +88,21 @@ function LogsTable({ logs }) {
               const isOpen   = expanded === id;
               const riskCls  = log.riskStatus?.toLowerCase();
               const score    = log.riskScore ?? 0;
+              const userLabel = log.userId?.username || "Unknown";
 
               return (
                 <React.Fragment key={id}>
                   <tr className="log-row" onClick={() => toggleRow(id)}>
+                    <td>
+                      <div style={{ display: "flex", flexDirection: "column" }}>
+                        <span style={{ fontWeight: 600, color: "var(--text-primary)", fontSize: 13 }}>{userLabel}</span>
+                        {log.userId?.role && (
+                          <span style={{ fontSize: 10, color: "var(--text-secondary)", textTransform: "uppercase" }}>
+                            {log.userId.role}
+                          </span>
+                        )}
+                      </div>
+                    </td>
                     <td>
                       <div className="ip-cell">
                         <FiGlobe />
@@ -124,7 +142,7 @@ function LogsTable({ logs }) {
                   </tr>
 
                   <tr className="detail-row">
-                    <td colSpan={7}>
+                    <td colSpan={8}>
                       <div className={`detail-panel${isOpen ? " open" : ""}`}>
                         <div className="detail-inner">
                           <div className="detail-field">

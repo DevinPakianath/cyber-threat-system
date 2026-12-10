@@ -33,7 +33,11 @@ function Login({ setIsLoggedIn }) {
       localStorage.setItem("role",     res.data.role || "employee");
       setIsLoggedIn(true);
     } catch (err) {
-      setError(err.response?.data?.message || "Invalid credentials or account access issue.");
+      if (!err.response) {
+        setError("Unable to reach authentication server. Please check your connection or server status.");
+      } else {
+        setError(err.response?.data?.message || "Invalid credentials or account access issue.");
+      }
     } finally {
       setLoading(false);
     }

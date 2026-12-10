@@ -1,0 +1,50 @@
+# Local environment files (never commit secrets)
+.env
+.env.*
+!.env.example
+backend/.env
+frontend-react/.env
+mobile/.env
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build & bundle outputs
+frontend-react/build/
+mobile/.expo/
+mobile/dist/
+mobile/web-build/
+**/build/
+**/dist/
+
+# Mobile native generated & binary artifacts
+mobile/android/
+mobile/ios/
+*.apk
+*.aab
+*.jks
+*.keystore
+*.p8
+*.p12
+*.key
+*.mobileprovision
+
+# Backups, screenshots & generated reports
+CTI_GUARD_FROZEN_BACKUP_*/
+CTI_GUARD_FULL_BACKUP_*/
+*_backup_*/
+screenshots/
+*_REPORT.md
+
+# Tooling, IDE, logs & OS files
+.claude/
+**/.claude/
+.vercel/
+**/.vercel/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+Thumbs.db

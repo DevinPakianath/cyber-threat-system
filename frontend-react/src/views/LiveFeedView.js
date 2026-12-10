@@ -37,6 +37,11 @@ function FeedCard({ log, isNew }) {
         <div className="feed-ip">
           <FiGlobe />
           <span>{log.ip}</span>
+          {log.userId?.username && (
+            <span className="feed-location" style={{ color: "var(--cyan)", fontWeight: 600 }}>
+              {log.userId.username} ({log.userId.role || "user"})
+            </span>
+          )}
           {log.location && log.location !== "Unknown" && (
             <span className="feed-location">{log.location}</span>
           )}

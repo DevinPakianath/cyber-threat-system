@@ -152,4 +152,43 @@ describe("CTI Log Scoping (Phase 2C-B)", () => {
     expect(res.body.message).toContain("outside your assigned team");
   });
 
+  test("employee can fetch ONLY their own personal logs via GET /api/logs/my", async () => {
+    const mockPersonalLogs = [
+      {
+        _id: "mylog1",
+        ip: "127.0.0.1",
+        location: "Local",
+        loginStatus: "success",
+        riskStatus: "Safe",
+        riskScore: 0,
+        timestamp: new Date(),
+        userId: { _id: employee1Id, username: "emp", email: "emp@cti.com", role: "employee" }
+      }
+    ];
+
+    const mockQuery = {
+      populate: jest.fn().mockReturnThis(),
+      sort: jest.fn().mockReturnThis(),
+      skip: jest.fn().mockReturnThis(),
+      limit: jest.fn().mockResolvedValue(mockPersonalLogs)
+    };
+
+    LoginLog.find.mockReturnValue(mockQuery);
+    LoginLog.countDocuments.mockResolvedValue(1);
+
+    const res = await request(app)
+      .get("/api/logs/my")
+      .set("Authorization", `Bearer ${employeeToken}`);
+
+    expect(res.status).toBe(200);
+    expect(LoginLog.find).toHaveBeenCalledWith({ userId: employee1Id });
+    expect(res.body.logs.length).toBe(1);
+    expect(res.body.logs[0]._id).toBe("mylog1");
+  });
+
+  test("GET /api/logs/my rejects unauthenticated requests (401)", async () => {
+    const res = await request(app).get("/api/logs/my");
+    expect(res.status).toBe(401);
+  });
+
 });

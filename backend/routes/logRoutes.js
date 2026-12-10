@@ -6,6 +6,36 @@ const LoginLog = require("../models/LoginLog");
 const User     = require("../models/User");
 const { protect, authorizeRoles } = require("../middleware/authMiddleware");
 
+// GET /api/logs/my?limit=50&page=1
+// ANY AUTHENTICATED USER (including Employee): strictly scoped to caller's own login history
+router.get("/my", protect, async (req, res) => {
+  try {
+    const callerId = req.user.id;
+    const limit = Math.min(parseInt(req.query.limit) || 50, 100);
+    const page  = Math.max(parseInt(req.query.page)  || 1,  1);
+    const skip  = (page - 1) * limit;
+
+    const query = { userId: callerId };
+
+    const [logs, total] = await Promise.all([
+      LoginLog.find(query)
+        .populate("userId", "username email role")
+        .sort({ timestamp: -1 })
+        .skip(skip)
+        .limit(limit),
+      LoginLog.countDocuments(query),
+    ]);
+
+    res.json({
+      logs,
+      pagination: { total, page, limit, pages: Math.ceil(total / limit) || 1 },
+    });
+  } catch (err) {
+    console.error("personal logs fetch error:", err);
+    res.status(500).json({ message: "Server error" });
+  }
+});
+
 // GET /api/logs?limit=50&page=1&userId=...&riskStatus=...
 // ADMIN: full organization access (all logs)
 // MANAGER: access restricted to own logs + assigned team members

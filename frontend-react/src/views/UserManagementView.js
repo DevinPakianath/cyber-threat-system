@@ -38,7 +38,7 @@ function UserManagementView({ userRole }) {
   const [resetMustChange, setResetMustChange] = useState(true);
 
   const isAdmin = userRole === "admin";
-  const currentUserId = localStorage.getItem("username");
+  const currentUserEmail = (localStorage.getItem("email") || "").toLowerCase();
 
   const fetchUsers = useCallback(async () => {
     setError("");
@@ -355,7 +355,7 @@ function UserManagementView({ userRole }) {
                   </tr>
                 ) : (
                   filteredUsers.map((u) => {
-                    const isSelf = u.username === currentUserId;
+                    const isSelf = u.email?.toLowerCase() === currentUserEmail;
                     return (
                       <tr
                         key={u._id}
