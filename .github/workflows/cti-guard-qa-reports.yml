@@ -52,6 +52,14 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  cti-guard-website-summary:
+    name: CTI Guard Website
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish Website Link to Run Summary
+        run: echo "[OPEN CTI GUARD WEBSITE](https://cyber-threat-system.vercel.app/)" >> $GITHUB_STEP_SUMMARY
+
   selenium-web-e2e:
     name: Selenium Web E2E (Excel Report)
     runs-on: ubuntu-latest
@@ -96,16 +104,9 @@ jobs:
           EMPLOYEE2_PASSWORD: ${{ secrets.EMPLOYEE2_PASSWORD }}
         run: npm run test:read-only | tee selenium-output.log
 
-      - name: Publish Selenium Summary
+      - name: Print Selenium Output
         if: always()
-        run: |
-          echo "## CTI GUARD LIVE WEBSITE" >> $GITHUB_STEP_SUMMARY
-          echo "**[https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)**" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Selenium Web E2E Report" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          tail -n 30 selenium-output.log >> $GITHUB_STEP_SUMMARY || true
-          echo '```' >> $GITHUB_STEP_SUMMARY
+        run: tail -n 30 selenium-output.log || true
 
       - name: Upload Selenium Excel Report & Screenshots
         if: always()
@@ -398,20 +399,12 @@ jobs:
             ' | tee -a appium-output.log
           fi
 
-      - name: Publish Appium Mobile Summary
+      - name: Print Appium Mobile Output
         if: always()
         working-directory: appium-tests
         run: |
-          echo "## CTI GUARD LIVE WEBSITE" >> $GITHUB_STEP_SUMMARY
-          echo "**[https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)**" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Appium Android Mobile E2E Report" >> $GITHUB_STEP_SUMMARY
-          echo "- Appium Setup: \`${{ steps.appium_setup.outcome }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- APK Available: \`${{ steps.apk_check.outputs.has_apk }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- Emulator Step: \`${{ steps.emulator_e2e.outcome }}\`" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          tail -n 35 appium-output.log >> $GITHUB_STEP_SUMMARY || true
-          echo '```' >> $GITHUB_STEP_SUMMARY
+          echo "Appium Setup: ${{ steps.appium_setup.outcome }} | APK: ${{ steps.apk_check.outputs.has_apk }} | Emulator: ${{ steps.emulator_e2e.outcome }}"
+          tail -n 35 appium-output.log || true
 
       - name: Upload Appium Excel & HTML Reports
         if: always()
@@ -481,16 +474,9 @@ jobs:
           fi
           node src/runLoadTest.js --vus="$VUS" --duration="$DURATION" | tee load-output.log
 
-      - name: Publish Load Test Summary
+      - name: Print Load Test Output
         if: always()
-        run: |
-          echo "## CTI GUARD LIVE WEBSITE" >> $GITHUB_STEP_SUMMARY
-          echo "**[https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)**" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### Baseline / Load Test Report" >> $GITHUB_STEP_SUMMARY
-          echo '```' >> $GITHUB_STEP_SUMMARY
-          tail -n 20 load-output.log >> $GITHUB_STEP_SUMMARY || true
-          echo '```' >> $GITHUB_STEP_SUMMARY
+        run: tail -n 20 load-output.log || true
 
       - name: Upload Load Test Excel Report
         if: always()
@@ -528,20 +514,9 @@ jobs:
           npm run generate | tee catalogue-output.log
           npm run validate | tee -a catalogue-output.log
 
-      - name: Publish Catalogue Summary
+      - name: Print Catalogue Counts
         if: always()
-        run: |
-          echo "## CTI GUARD LIVE WEBSITE" >> $GITHUB_STEP_SUMMARY
-          echo "**[https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)**" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "### CTI Guard Test Case Catalogues (Planned / NOT EXECUTED)" >> $GITHUB_STEP_SUMMARY
-          echo "| Catalogue | Unique IDs | Count | Execution Status |" >> $GITHUB_STEP_SUMMARY
-          echo "|---|---|---|---|" >> $GITHUB_STEP_SUMMARY
-          echo "| Appium Android E2E | APPIUM-001..APPIUM-300 | 300 | NOT EXECUTED |" >> $GITHUB_STEP_SUMMARY
-          echo "| Selenium Web E2E | SELENIUM-001..SELENIUM-300 | 300 | NOT EXECUTED |" >> $GITHUB_STEP_SUMMARY
-          echo "| Backend Load Testing | LOAD-001..LOAD-300 | 300 | NOT EXECUTED |" >> $GITHUB_STEP_SUMMARY
-          echo "| Backend Security Testing | SECURITY-001..SECURITY-300 | 300 | NOT EXECUTED |" >> $GITHUB_STEP_SUMMARY
-          echo "| **Total** | | **1,200** | **Planned Catalogue Only** |" >> $GITHUB_STEP_SUMMARY
+        run: cat catalogue-output.log || true
 
       - name: Upload Appium 300 Test Cases Catalogue
         if: always()
