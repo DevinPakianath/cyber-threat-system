@@ -91,7 +91,7 @@ jobs:
             exit 1
           fi
           tar -xzf /tmp/gitleaks/gitleaks.tar.gz -C /tmp/gitleaks
-          if ! /tmp/gitleaks/gitleaks detect --source="backend" --no-git --report-format=json --report-path="Vulnerability Test Results/gitleaks.json" --redact --exit-code 0; then
+          if ! /tmp/gitleaks/gitleaks detect --source="backend" --config=".gitleaks.toml" --no-git --report-format=json --report-path="Vulnerability Test Results/gitleaks.json" --redact --exit-code 0; then
             echo "Gitleaks CLI execution failed" > "Vulnerability Test Results/gitleaks-error.log"
             exit 1
           fi

@@ -1,0 +1,16 @@
+title = "CTI Guard Narrow Gitleaks Allowlist"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist non-functional dummy JWT_SECRET test fixture used only in backend Jest unit tests"
+condition = "AND"
+regexTarget = "line"
+paths = [
+  '''(^|/)backend/__tests__/.*\.test\.js$''',
+  '''^__tests__/.*\.test\.js$''',
+]
+regexes = [
+  '''test-secret-key-12345678901234567890123456789012''',
+]
