@@ -1,0 +1,13 @@
+{
+  "name": "cti-guard-test-catalogues",
+  "version": "1.0.0",
+  "description": "Generates and validates 1,200 categorized CTI Guard test case catalogue entries across 4 Excel workbooks",
+  "main": "src/generateCatalogues.js",
+  "scripts": {
+    "generate": "node src/generateCatalogues.js",
+    "validate": "node src/validateCatalogues.js"
+  },
+  "dependencies": {
+    "exceljs": "^4.4.0"
+  }
+}

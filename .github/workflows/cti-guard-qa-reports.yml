@@ -13,6 +13,7 @@ on:
           - selenium
           - appium
           - load
+          - catalogues
       appium_mode:
         description: 'Appium execution mode'
         required: true
@@ -43,6 +44,7 @@ on:
       - 'selenium-tests/**'
       - 'appium-tests/**'
       - 'load-tests/**'
+      - 'test-catalogues/**'
       - '.github/workflows/cti-guard-qa-reports.yml'
 
 concurrency:
@@ -487,5 +489,80 @@ jobs:
         with:
           name: load-test-excel-report
           path: load-tests/reports/*.xlsx
+          if-no-files-found: warn
+          retention-days: 30
+
+  test-case-catalogues:
+    name: Test Case Catalogues (1,200 Planned Cases)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.suite == 'all' || inputs.suite == 'catalogues' }}
+    defaults:
+      run:
+        working-directory: test-catalogues
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: test-catalogues/package-lock.json
+
+      - name: Install catalogue dependencies
+        run: npm ci || npm install
+
+      - name: Generate and Validate 1,200 Test Case Catalogues
+        run: |
+          npm run generate | tee catalogue-output.log
+          npm run validate | tee -a catalogue-output.log
+
+      - name: Publish Catalogue Summary
+        if: always()
+        run: |
+          echo "### CTI Guard Test Case Catalogues (Planned / NOT EXECUTED)" >> $GITHUB_STEP_SUMMARY
+          echo "| Catalogue | Unique IDs | Count | Execution Status |" >> $GITHUB_STEP_SUMMARY
+          echo "|---|---|---|---|" >> $GITHUB_STEP_SUMMARY
+          echo "| Appium Android E2E | APPIUM-001..APPIUM-300 | 300 | NOT EXECUTED |" >> $GITHUB_STEP_SUMMARY
+          echo "| Selenium Web E2E | SELENIUM-001..SELENIUM-300 | 300 | NOT EXECUTED |" >> $GITHUB_STEP_SUMMARY
+          echo "| Backend Load Testing | LOAD-001..LOAD-300 | 300 | NOT EXECUTED |" >> $GITHUB_STEP_SUMMARY
+          echo "| Backend Security Testing | SECURITY-001..SECURITY-300 | 300 | NOT EXECUTED |" >> $GITHUB_STEP_SUMMARY
+          echo "| **Total** | | **1,200** | **Planned Catalogue Only** |" >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload Appium 300 Test Cases Catalogue
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-300-test-cases
+          path: test-catalogues/output/Appium-300-Test-Cases.xlsx
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload Selenium 300 Test Cases Catalogue
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-300-test-cases
+          path: test-catalogues/output/Selenium-300-Test-Cases.xlsx
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload Load Testing 300 Test Cases Catalogue
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-testing-300-test-cases
+          path: test-catalogues/output/Load-Testing-300-Test-Cases.xlsx
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload Security 300 Test Cases Catalogue
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-300-test-cases
+          path: test-catalogues/output/Security-300-Test-Cases.xlsx
           if-no-files-found: warn
           retention-days: 30
