@@ -24,8 +24,17 @@ const registerLimiter = rateLimit({
   legacyHeaders: false,
 });
 
+// Limiter for password changes — 10 attempts per 15 min per IP
+const passwordLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  message: { message: "Too many password change attempts. Try again in 15 minutes." },
+  standardHeaders: true,
+  legacyHeaders: false,
+});
+
 router.post("/register",  registerLimiter, validateRegister, register);
 router.post("/login",     loginLimiter,    validateLogin,    login);
-router.put("/password",   protect,                           changePassword);
+router.put("/password",   protect, passwordLimiter,          changePassword);
 
 module.exports = router;

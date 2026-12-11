@@ -171,7 +171,13 @@ const changePassword = async (req, res) => {
   try {
     const { currentPassword, newPassword } = req.body;
 
-    if (!currentPassword || !newPassword || newPassword.length < 8) {
+    if (
+      typeof currentPassword !== "string" ||
+      typeof newPassword !== "string" ||
+      !currentPassword ||
+      !newPassword ||
+      newPassword.length < 8
+    ) {
       return res.status(400).json({ message: "New password must be at least 8 characters" });
     }
 

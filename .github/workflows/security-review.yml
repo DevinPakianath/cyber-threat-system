@@ -99,18 +99,18 @@ jobs:
       - name: Run Trivy Filesystem Vulnerability Scan (JSON)
         id: trivy_scan
         continue-on-error: true
-        uses: aquasecurity/trivy-action@0.28.0
-        with:
-          scan-type: 'fs'
-          scan-ref: 'backend'
-          format: 'json'
-          output: 'Vulnerability Test Results/trivy-fs.json'
-
-      - name: Record Trivy Fallback Error if Output Missing
-        if: ${{ always() && steps.trivy_scan.outcome != 'success' }}
         run: |
-          mkdir -p "Vulnerability Test Results"
-          echo "Trivy filesystem scan failed (step outcome: ${{ steps.trivy_scan.outcome }})" > "Vulnerability Test Results/trivy-error.log"
+          mkdir -p "Vulnerability Test Results" /tmp/trivy
+          TRIVY_VER="0.59.1"
+          if ! curl -fsSL "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_VER}/trivy_${TRIVY_VER}_Linux-64bit.tar.gz" -o /tmp/trivy/trivy.tar.gz; then
+            echo "Failed to download Trivy CLI v${TRIVY_VER}" > "Vulnerability Test Results/trivy-error.log"
+            exit 1
+          fi
+          tar -xzf /tmp/trivy/trivy.tar.gz -C /tmp/trivy
+          if ! /tmp/trivy/trivy fs --format json --output "Vulnerability Test Results/trivy-fs.json" backend; then
+            echo "Trivy CLI execution failed" > "Vulnerability Test Results/trivy-error.log"
+            exit 1
+          fi
 
       - name: Generate Security Reports & Run Optional Non-Destructive DAST
         id: generate_reports
