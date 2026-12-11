@@ -21,6 +21,11 @@ on:
         options:
           - emulator
           - preflight
+      appium_repeat_passing:
+        description: 'Repeat first passing Appium test N times (e.g. 300)'
+        required: false
+        default: '300'
+        type: string
       load_vus:
         description: 'Load test virtual users (VUs)'
         required: false
@@ -225,6 +230,7 @@ jobs:
             AUTO_START_APPIUM=false \
             APPIUM_HOST=127.0.0.1 \
             APPIUM_PORT=4723 \
+            REPEAT_PASSING="${{ inputs.appium_repeat_passing || '300' }}" \
             API_BASE_URL=https://cyber-threat-system-2.onrender.com/api \
             ADMIN_EMAIL="${{ secrets.ADMIN_EMAIL }}" \
             ADMIN_PASSWORD="${{ secrets.ADMIN_PASSWORD }}" \
@@ -243,6 +249,7 @@ jobs:
         working-directory: appium-tests
         env:
           API_BASE_URL: https://cyber-threat-system-2.onrender.com/api
+          REPEAT_PASSING: ${{ inputs.appium_repeat_passing || '300' }}
           ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
           ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
           MANAGER_EMAIL: ${{ secrets.MANAGER_EMAIL }}

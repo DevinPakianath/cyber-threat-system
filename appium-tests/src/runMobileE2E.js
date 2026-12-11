@@ -14,9 +14,19 @@ const {
 const { runMobileE2ESuite } = require('./tests/mobileE2ESuite');
 const { generateExcelReport } = require('./reports/excelReport');
 
+function parseArgValue(prefix, fallback = '') {
+  const hit = process.argv.find((a) => a.startsWith(prefix));
+  return hit ? hit.slice(prefix.length) : fallback;
+}
+
 async function main() {
   const args = new Set(process.argv.slice(2));
   const preflightOnly = args.has('--preflight');
+  const repeatPassing = Math.max(
+    0,
+    Number(parseArgValue('--repeat-passing=', process.env.REPEAT_PASSING || '0')) || 0
+  );
+  const repeatId = parseArgValue('--repeat-id=', process.env.REPEAT_ID || '');
 
   const config = {
     appiumHost: process.env.APPIUM_HOST || '127.0.0.1',
@@ -96,6 +106,40 @@ async function main() {
     }
 
     await runMobileE2ESuite(runner, { driver, config });
+
+    if (repeatPassing > 0) {
+      if (runner.passedCases.length === 0) {
+        console.log('No passing test available to repeat.');
+      } else {
+        const selected =
+          (repeatId && runner.passedCases.find((c) => c.meta.id === repeatId)) ||
+          runner.passedCases.find((c) => c.meta.id === 'MOB-04') ||
+          runner.passedCases.find((c) => Number(c.meta.id.replace(/\D/g, '')) >= 4) ||
+          runner.passedCases[0];
+
+        console.log('------------------------------------------------------------');
+        console.log(
+          `REPEATING PASSING TEST ${selected.meta.id} (${selected.meta.title}) x${repeatPassing}...`
+        );
+        runner.quiet = true;
+        for (let i = 1; i <= repeatPassing; i += 1) {
+          const iterTag = String(i).padStart(3, '0');
+          await runner.runCase(
+            {
+              ...selected.meta,
+              id: `${selected.meta.id}-R${iterTag}`,
+              module: `${selected.meta.module} (Repeat ${repeatPassing}x)`,
+              title: `${selected.meta.title} [Run ${i}/${repeatPassing}]`,
+            },
+            selected.fn
+          );
+          if (i % 50 === 0 || i === repeatPassing) {
+            console.log(`  [REPEAT PROGRESS] ${i}/${repeatPassing} completed`);
+          }
+        }
+        runner.quiet = false;
+      }
+    }
   } finally {
     if (driver) {
       try {

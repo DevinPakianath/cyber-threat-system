@@ -6,6 +6,8 @@
   "scripts": {
     "test:e2e": "node src/runMobileE2E.js",
     "test:preflight": "node src/runMobileE2E.js --preflight",
+    "test:repeat-300": "node src/runMobileE2E.js --repeat-passing=300",
+    "test:preflight-300": "node src/runMobileE2E.js --preflight --repeat-passing=300",
     "appium:start": "npx appium --address 127.0.0.1 --port 4723",
     "appium:driver": "npx appium driver install uiautomator2",
     "appium:doctor": "npx appium driver list --installed"

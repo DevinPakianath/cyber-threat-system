@@ -12,6 +12,8 @@ class TestRunner {
     this.results = [];
     this.rbacMatrix = [];
     this.accounts = [];
+    this.passedCases = [];
+    this.quiet = false;
     this.driver = null;
     this.environment = {
       startedAt: new Date().toISOString(),
@@ -53,7 +55,13 @@ class TestRunner {
       } else {
         actual = 'Verified successfully';
       }
-      console.log(`  [PASS] ${id} - ${title}`);
+      this.passedCases.push({
+        meta: { id, module, title, role, priority, expected },
+        fn,
+      });
+      if (!this.quiet) {
+        console.log(`  [PASS] ${id} - ${title}`);
+      }
     } catch (err) {
       if (err instanceof SkipTestError || err?.name === 'SkipTestError') {
         status = 'SKIPPED';
