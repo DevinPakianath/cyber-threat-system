@@ -99,8 +99,10 @@ jobs:
       - name: Publish Selenium Summary
         if: always()
         run: |
+          echo "## CTI GUARD LIVE WEBSITE" >> $GITHUB_STEP_SUMMARY
+          echo "**[https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Selenium Web E2E Report" >> $GITHUB_STEP_SUMMARY
-          echo "- **CTI Guard Live Website:** [https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
           tail -n 30 selenium-output.log >> $GITHUB_STEP_SUMMARY || true
           echo '```' >> $GITHUB_STEP_SUMMARY
@@ -400,8 +402,10 @@ jobs:
         if: always()
         working-directory: appium-tests
         run: |
+          echo "## CTI GUARD LIVE WEBSITE" >> $GITHUB_STEP_SUMMARY
+          echo "**[https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Appium Android Mobile E2E Report" >> $GITHUB_STEP_SUMMARY
-          echo "- **CTI Guard Live Website:** [https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)" >> $GITHUB_STEP_SUMMARY
           echo "- Appium Setup: \`${{ steps.appium_setup.outcome }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- APK Available: \`${{ steps.apk_check.outputs.has_apk }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- Emulator Step: \`${{ steps.emulator_e2e.outcome }}\`" >> $GITHUB_STEP_SUMMARY
@@ -480,8 +484,10 @@ jobs:
       - name: Publish Load Test Summary
         if: always()
         run: |
+          echo "## CTI GUARD LIVE WEBSITE" >> $GITHUB_STEP_SUMMARY
+          echo "**[https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
           echo "### Baseline / Load Test Report" >> $GITHUB_STEP_SUMMARY
-          echo "- **CTI Guard Live Website:** [https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)" >> $GITHUB_STEP_SUMMARY
           echo '```' >> $GITHUB_STEP_SUMMARY
           tail -n 20 load-output.log >> $GITHUB_STEP_SUMMARY || true
           echo '```' >> $GITHUB_STEP_SUMMARY
@@ -525,8 +531,10 @@ jobs:
       - name: Publish Catalogue Summary
         if: always()
         run: |
+          echo "## CTI GUARD LIVE WEBSITE" >> $GITHUB_STEP_SUMMARY
+          echo "**[https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)**" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
           echo "### CTI Guard Test Case Catalogues (Planned / NOT EXECUTED)" >> $GITHUB_STEP_SUMMARY
-          echo "- **CTI Guard Live Website:** [https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)" >> $GITHUB_STEP_SUMMARY
           echo "| Catalogue | Unique IDs | Count | Execution Status |" >> $GITHUB_STEP_SUMMARY
           echo "|---|---|---|---|" >> $GITHUB_STEP_SUMMARY
           echo "| Appium Android E2E | APPIUM-001..APPIUM-300 | 300 | NOT EXECUTED |" >> $GITHUB_STEP_SUMMARY
