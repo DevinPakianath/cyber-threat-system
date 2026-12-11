@@ -132,6 +132,19 @@ jobs:
 
       - name: Setup Android SDK
         uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
+
+      - name: Verify Android SDK, Licenses & Diagnostics
+        run: |
+          echo "JAVA_HOME=$JAVA_HOME"
+          java -version
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          which sdkmanager
+          which adb
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager --list | head -n 35
 
       - name: Install Appium dependencies and UiAutomator2 driver
         working-directory: appium-tests
@@ -140,17 +153,19 @@ jobs:
           npm run appium:driver
 
       - name: Attempt APK download from secret URL
-        if: ${{ env.HAS_APK_URL == 'true' }}
         env:
-          HAS_APK_URL: ${{ secrets.ANDROID_APK_URL != '' }}
           APK_URL: ${{ secrets.ANDROID_APK_URL }}
           APK_AUTH_HEADER: ${{ secrets.ANDROID_APK_AUTH_HEADER }}
         run: |
-          mkdir -p mobile/android/app/build/outputs/apk/release
-          if [ -n "$APK_AUTH_HEADER" ]; then
-            curl -fsSL -H "$APK_AUTH_HEADER" "$APK_URL" -o mobile/android/app/build/outputs/apk/release/app-release.apk
+          if [ -n "$APK_URL" ]; then
+            mkdir -p mobile/android/app/build/outputs/apk/release
+            if [ -n "$APK_AUTH_HEADER" ]; then
+              curl -fsSL -H "$APK_AUTH_HEADER" "$APK_URL" -o mobile/android/app/build/outputs/apk/release/app-release.apk
+            else
+              curl -fsSL "$APK_URL" -o mobile/android/app/build/outputs/apk/release/app-release.apk
+            fi
           else
-            curl -fsSL "$APK_URL" -o mobile/android/app/build/outputs/apk/release/app-release.apk
+            echo "ANDROID_APK_URL secret not set; skipping URL download."
           fi
 
       - name: Attempt APK download from workflow artifact (if present)
@@ -175,7 +190,6 @@ jobs:
       - name: Boot Android Emulator and Run Full Appium E2E Suite
         id: emulator_e2e
         if: ${{ steps.apk_check.outputs.has_apk == 'true' && (github.event_name != 'workflow_dispatch' || inputs.appium_mode == 'emulator') }}
-        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
