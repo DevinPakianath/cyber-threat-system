@@ -135,21 +135,33 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
-
-      - name: Verify Android SDK, Licenses & Diagnostics
+      - name: Setup & Verify Android SDK (without obsolete tools package)
         run: |
+          SDK_ROOT="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK_ROOT" >> $GITHUB_ENV
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> $GITHUB_ENV
+
+          SDKMANAGER=$(find "$SDK_ROOT/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "ERROR: sdkmanager not found under $SDK_ROOT/cmdline-tools"
+            exit 1
+          fi
+
+          echo "$(dirname "$SDKMANAGER")" >> $GITHUB_PATH
+          echo "$SDK_ROOT/platform-tools" >> $GITHUB_PATH
+          echo "$SDK_ROOT/emulator" >> $GITHUB_PATH
+
+          echo "=== SDK & JAVA DIAGNOSTICS ==="
           echo "JAVA_HOME=$JAVA_HOME"
           java -version
-          echo "ANDROID_HOME=$ANDROID_HOME"
-          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
-          which sdkmanager
-          which adb
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager --list | head -n 35
+          echo "SDK_ROOT=$SDK_ROOT"
+          echo "SDKMANAGER=$SDKMANAGER"
+          if [ -e /dev/kvm ]; then echo "KVM: available"; else echo "KVM: not available"; fi
+
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" --install "platform-tools" "platforms;android-34" "build-tools;34.0.0" "cmdline-tools;latest"
+          "$SDKMANAGER" --list_installed | head -n 35
+          "$SDK_ROOT/platform-tools/adb" version
 
       - name: Install Appium dependencies and UiAutomator2 driver
         working-directory: appium-tests
@@ -205,9 +217,11 @@ jobs:
           disable-animations: true
           script: |
             cd appium-tests
-            echo "=== ADB DEVICES ===" | tee emulator-diagnostics.log
+            echo "=== WAIT FOR EMULATOR & ADB ===" | tee emulator-diagnostics.log
+            adb wait-for-device
             adb devices -l | tee -a emulator-diagnostics.log
             echo "=== EMULATOR PROPS ===" | tee -a emulator-diagnostics.log
+            adb shell getprop sys.boot_completed | tee -a emulator-diagnostics.log
             adb shell getprop ro.build.version.release | tee -a emulator-diagnostics.log
             adb shell getprop ro.build.version.sdk | tee -a emulator-diagnostics.log
             adb shell getprop ro.product.model | tee -a emulator-diagnostics.log
@@ -270,12 +284,16 @@ jobs:
           tail -n 35 appium-output.log >> $GITHUB_STEP_SUMMARY || true
           echo '```' >> $GITHUB_STEP_SUMMARY
 
-      - name: Upload Appium Excel Report
+      - name: Upload Appium Excel & HTML Reports
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: appium-mobile-e2e-excel-report
-          path: appium-tests/reports/*.xlsx
+          path: |
+            appium-tests/reports/*.xlsx
+            appium-tests/reports/*.html
+            appium-tests/reports/*.json
+            mobile/appium/reports/*
           if-no-files-found: warn
           retention-days: 30
 
@@ -289,6 +307,8 @@ jobs:
             appium-tests/appium.log
             appium-tests/emulator-diagnostics.log
             appium-tests/appium-output.log
+            mobile/appium/screenshots/*
+            mobile/appium/logs/*
           if-no-files-found: ignore
           retention-days: 30
 

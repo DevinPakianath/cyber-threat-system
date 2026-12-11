@@ -1,0 +1,5 @@
+reports/*.xlsx
+reports/*.html
+reports/*.json
+screenshots/*.png
+logs/*.log

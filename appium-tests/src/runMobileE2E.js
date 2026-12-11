@@ -13,6 +13,7 @@ const {
 } = require('./helpers/appiumDriver');
 const { runMobileE2ESuite } = require('./tests/mobileE2ESuite');
 const { generateExcelReport } = require('./reports/excelReport');
+const { generateHtmlReport } = require('./reports/htmlReport');
 
 function parseArgValue(prefix, fallback = '') {
   const hit = process.argv.find((a) => a.startsWith(prefix));
@@ -160,12 +161,43 @@ async function main() {
   const summary = runner.finish();
   const reportsDir = path.resolve(__dirname, '../reports');
   const reportPath = await generateExcelReport(runner, reportsDir);
+  const { htmlPath, summaryJsonPath } = generateHtmlReport(runner, summary, reportsDir);
+
+  // Mirror reports, screenshots, and logs into mobile/appium/
+  const mobileAppiumDir = path.resolve(__dirname, '../../mobile/appium');
+  const mobileReportsDir = path.join(mobileAppiumDir, 'reports');
+  const mobileShotsDir = path.join(mobileAppiumDir, 'screenshots');
+  const mobileLogsDir = path.join(mobileAppiumDir, 'logs');
+  fs.mkdirSync(mobileReportsDir, { recursive: true });
+  fs.mkdirSync(mobileShotsDir, { recursive: true });
+  fs.mkdirSync(mobileLogsDir, { recursive: true });
+
+  fs.copyFileSync(reportPath, path.join(mobileReportsDir, path.basename(reportPath)));
+  fs.copyFileSync(htmlPath, path.join(mobileReportsDir, path.basename(htmlPath)));
+  fs.copyFileSync(summaryJsonPath, path.join(mobileReportsDir, path.basename(summaryJsonPath)));
+
+  const localShotsDir = path.resolve(__dirname, '../screenshots');
+  if (fs.existsSync(localShotsDir)) {
+    for (const f of fs.readdirSync(localShotsDir)) {
+      if (f.endsWith('.png')) {
+        fs.copyFileSync(path.join(localShotsDir, f), path.join(mobileShotsDir, f));
+      }
+    }
+  }
+  for (const logName of ['appium.log', 'emulator-diagnostics.log', 'appium-output.log']) {
+    const srcLog = path.resolve(__dirname, '..', logName);
+    if (fs.existsSync(srcLog)) {
+      fs.copyFileSync(srcLog, path.join(mobileLogsDir, logName));
+    }
+  }
 
   console.log('============================================================');
   console.log(
     `RESULTS: Total=${summary.total} | PASS=${summary.passed} | FAIL=${summary.failed} | SKIPPED=${summary.skipped}`
   );
   console.log(`EXCEL REPORT: ${reportPath}`);
+  console.log(`HTML REPORT : ${htmlPath}`);
+  console.log(`MOBILE APPIUM MIRROR: ${mobileAppiumDir}`);
   console.log('============================================================');
 
   if (summary.failed > 0) {
