@@ -130,6 +130,7 @@ jobs:
         if: always()
         run: |
           echo "## CTI Guard Security Assessment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- **CTI Guard Live Website:** [https://cyber-threat-system.vercel.app/](https://cyber-threat-system.vercel.app/)" >> $GITHUB_STEP_SUMMARY
           echo "- Detected Stack: \`${{ steps.detect_stack.outputs.stack }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- Semgrep Step: \`${{ steps.semgrep_scan.outcome }}\`" >> $GITHUB_STEP_SUMMARY
           echo "- Gitleaks Step: \`${{ steps.gitleaks_scan.outcome }}\`" >> $GITHUB_STEP_SUMMARY
