@@ -1,0 +1,21 @@
+{
+  "name": "cti-guard-appium-tests",
+  "version": "1.0.0",
+  "description": "End-to-end Appium mobile test suite with Excel analysis report for CTI Guard Android application",
+  "main": "src/runMobileE2E.js",
+  "scripts": {
+    "test:e2e": "node src/runMobileE2E.js",
+    "test:preflight": "node src/runMobileE2E.js --preflight",
+    "appium:start": "npx appium --address 127.0.0.1 --port 4723",
+    "appium:driver": "npx appium driver install uiautomator2",
+    "appium:doctor": "npx appium driver list --installed"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "webdriverio": "^9.12.0"
+  },
+  "devDependencies": {
+    "appium": "^2.17.1"
+  }
+}

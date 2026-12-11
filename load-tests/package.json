@@ -1,0 +1,14 @@
+{
+  "name": "cti-guard-load-tests",
+  "version": "1.0.0",
+  "description": "Baseline and load testing suite (100 virtual users / 1 minute) with Excel analysis report for CTI Guard",
+  "main": "src/runLoadTest.js",
+  "scripts": {
+    "test:load": "node src/runLoadTest.js",
+    "test:smoke": "node src/runLoadTest.js --vus=10 --duration=5"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0"
+  }
+}

@@ -1,0 +1,25 @@
+{
+  "name": "cti-guard-selenium-e2e",
+  "version": "1.0.0",
+  "description": "End-to-end Selenium WebDriver test suite with Excel (.xlsx) analysis reporting for CTI Guard",
+  "main": "src/runE2E.js",
+  "scripts": {
+    "test": "node src/runE2E.js",
+    "test:headless": "node src/runE2E.js --headless",
+    "test:interactive-admin": "node src/runE2E.js --interactive-admin",
+    "test:read-only": "node src/runE2E.js --headless --skip-create"
+  },
+  "keywords": [
+    "selenium",
+    "e2e",
+    "exceljs",
+    "cti-guard",
+    "qa"
+  ],
+  "license": "ISC",
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0",
+    "selenium-webdriver": "^4.29.0"
+  }
+}

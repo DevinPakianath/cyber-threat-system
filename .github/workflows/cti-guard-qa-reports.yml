@@ -1,0 +1,327 @@
+name: CTI Guard QA & Load Test Reports
+
+on:
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: 'Which test suite(s) to run'
+        required: true
+        default: 'all'
+        type: choice
+        options:
+          - all
+          - selenium
+          - appium
+          - load
+      appium_mode:
+        description: 'Appium execution mode'
+        required: true
+        default: 'emulator'
+        type: choice
+        options:
+          - emulator
+          - preflight
+      load_vus:
+        description: 'Load test virtual users (VUs)'
+        required: false
+        default: '100'
+        type: string
+      load_duration:
+        description: 'Load test duration in seconds'
+        required: false
+        default: '60'
+        type: string
+  push:
+    branches:
+      - main
+    paths:
+      - 'selenium-tests/**'
+      - 'appium-tests/**'
+      - 'load-tests/**'
+      - '.github/workflows/cti-guard-qa-reports.yml'
+
+concurrency:
+  group: cti-guard-qa-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  selenium-web-e2e:
+    name: Selenium Web E2E (Excel Report)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.suite == 'all' || inputs.suite == 'selenium' }}
+    defaults:
+      run:
+        working-directory: selenium-tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: selenium-tests/package-lock.json
+
+      - name: Setup Google Chrome
+        uses: browser-actions/setup-chrome@v1
+
+      - name: Install Selenium test dependencies
+        run: npm ci || npm install
+
+      - name: Run Selenium E2E Suite (Headless Read-Only)
+        id: selenium_run
+        continue-on-error: true
+        env:
+          BASE_URL: https://frontend-react-steel.vercel.app
+          API_BASE_URL: https://cyber-threat-system-2.onrender.com/api
+          BROWSER: chrome
+          HEADLESS: 'true'
+          CREATE_QA_USERS: 'false'
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          MANAGER_EMAIL: ${{ secrets.MANAGER_EMAIL }}
+          MANAGER_PASSWORD: ${{ secrets.MANAGER_PASSWORD }}
+          EMPLOYEE_EMAIL: ${{ secrets.EMPLOYEE_EMAIL }}
+          EMPLOYEE_PASSWORD: ${{ secrets.EMPLOYEE_PASSWORD }}
+          EMPLOYEE2_EMAIL: ${{ secrets.EMPLOYEE2_EMAIL }}
+          EMPLOYEE2_PASSWORD: ${{ secrets.EMPLOYEE2_PASSWORD }}
+        run: npm run test:read-only | tee selenium-output.log
+
+      - name: Publish Selenium Summary
+        if: always()
+        run: |
+          echo "### Selenium Web E2E Report" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          tail -n 30 selenium-output.log >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload Selenium Excel Report & Screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-e2e-excel-report
+          path: |
+            selenium-tests/reports/*.xlsx
+            selenium-tests/screenshots/*.png
+          if-no-files-found: warn
+          retention-days: 30
+
+  appium-mobile-e2e:
+    name: Appium Android Emulator E2E (Excel Report)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.suite == 'all' || inputs.suite == 'appium' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: appium-tests/package-lock.json
+
+      - name: Setup Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Appium dependencies and UiAutomator2 driver
+        working-directory: appium-tests
+        run: |
+          npm ci || npm install
+          npm run appium:driver
+
+      - name: Attempt APK download from secret URL
+        if: ${{ env.HAS_APK_URL == 'true' }}
+        env:
+          HAS_APK_URL: ${{ secrets.ANDROID_APK_URL != '' }}
+          APK_URL: ${{ secrets.ANDROID_APK_URL }}
+          APK_AUTH_HEADER: ${{ secrets.ANDROID_APK_AUTH_HEADER }}
+        run: |
+          mkdir -p mobile/android/app/build/outputs/apk/release
+          if [ -n "$APK_AUTH_HEADER" ]; then
+            curl -fsSL -H "$APK_AUTH_HEADER" "$APK_URL" -o mobile/android/app/build/outputs/apk/release/app-release.apk
+          else
+            curl -fsSL "$APK_URL" -o mobile/android/app/build/outputs/apk/release/app-release.apk
+          fi
+
+      - name: Attempt APK download from workflow artifact (if present)
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: cti-guard-release-apk
+          path: mobile/android/app/build/outputs/apk/release
+
+      - name: Verify APK availability
+        id: apk_check
+        run: |
+          APK_FILE="mobile/android/app/build/outputs/apk/release/app-release.apk"
+          if [ -s "$APK_FILE" ]; then
+            echo "has_apk=true" >> $GITHUB_OUTPUT
+            ls -lh "$APK_FILE"
+          else
+            echo "has_apk=false" >> $GITHUB_OUTPUT
+            echo "Release APK not found (gitignored and ANDROID_APK_URL/artifact not provided)."
+          fi
+
+      - name: Boot Android Emulator and Run Full Appium E2E Suite
+        id: emulator_e2e
+        if: ${{ steps.apk_check.outputs.has_apk == 'true' && (github.event_name != 'workflow_dispatch' || inputs.appium_mode == 'emulator') }}
+        continue-on-error: true
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: default
+          arch: x86_64
+          profile: pixel_6
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            cd appium-tests
+            echo "=== ADB DEVICES ===" | tee emulator-diagnostics.log
+            adb devices -l | tee -a emulator-diagnostics.log
+            echo "=== EMULATOR PROPS ===" | tee -a emulator-diagnostics.log
+            adb shell getprop ro.build.version.release | tee -a emulator-diagnostics.log
+            adb shell getprop ro.build.version.sdk | tee -a emulator-diagnostics.log
+            adb shell getprop ro.product.model | tee -a emulator-diagnostics.log
+            adb shell getprop ro.product.cpu.abi | tee -a emulator-diagnostics.log
+
+            echo "=== INSTALLING RELEASE APK ===" | tee -a emulator-diagnostics.log
+            adb install -r ../mobile/android/app/build/outputs/apk/release/app-release.apk | tee -a emulator-diagnostics.log
+
+            echo "=== STARTING APPIUM SERVER ==="
+            npx appium --address 127.0.0.1 --port 4723 > appium.log 2>&1 &
+            APPIUM_PID=$!
+            for i in $(seq 1 30); do
+              if curl -fsS http://127.0.0.1:4723/status >/dev/null 2>&1; then
+                echo "Appium ready on attempt $i"
+                break
+              fi
+              sleep 1
+            done
+
+            AUTO_START_APPIUM=false \
+            APPIUM_HOST=127.0.0.1 \
+            APPIUM_PORT=4723 \
+            API_BASE_URL=https://cyber-threat-system-2.onrender.com/api \
+            ADMIN_EMAIL="${{ secrets.ADMIN_EMAIL }}" \
+            ADMIN_PASSWORD="${{ secrets.ADMIN_PASSWORD }}" \
+            MANAGER_EMAIL="${{ secrets.MANAGER_EMAIL }}" \
+            MANAGER_PASSWORD="${{ secrets.MANAGER_PASSWORD }}" \
+            EMPLOYEE_EMAIL="${{ secrets.EMPLOYEE_EMAIL }}" \
+            EMPLOYEE_PASSWORD="${{ secrets.EMPLOYEE_PASSWORD }}" \
+            npm run test:e2e | tee appium-output.log
+            TEST_EXIT=${PIPESTATUS[0]}
+            kill $APPIUM_PID || true
+            exit $TEST_EXIT
+
+      - name: Run Appium Preflight Fallback (when APK unavailable or preflight selected)
+        if: ${{ steps.apk_check.outputs.has_apk != 'true' || (github.event_name == 'workflow_dispatch' && inputs.appium_mode == 'preflight') }}
+        continue-on-error: true
+        working-directory: appium-tests
+        env:
+          API_BASE_URL: https://cyber-threat-system-2.onrender.com/api
+          ADMIN_EMAIL: ${{ secrets.ADMIN_EMAIL }}
+          ADMIN_PASSWORD: ${{ secrets.ADMIN_PASSWORD }}
+          MANAGER_EMAIL: ${{ secrets.MANAGER_EMAIL }}
+          MANAGER_PASSWORD: ${{ secrets.MANAGER_PASSWORD }}
+          EMPLOYEE_EMAIL: ${{ secrets.EMPLOYEE_EMAIL }}
+          EMPLOYEE_PASSWORD: ${{ secrets.EMPLOYEE_PASSWORD }}
+        run: |
+          echo "Running Appium preflight (APK not supplied or preflight mode requested)." > emulator-diagnostics.log
+          npm run test:preflight | tee appium-output.log
+
+      - name: Publish Appium Mobile Summary
+        if: always()
+        working-directory: appium-tests
+        run: |
+          echo "### Appium Android Mobile E2E Report" >> $GITHUB_STEP_SUMMARY
+          echo "- APK Available: \`${{ steps.apk_check.outputs.has_apk }}\`" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          tail -n 35 appium-output.log >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload Appium Excel Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-mobile-e2e-excel-report
+          path: appium-tests/reports/*.xlsx
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload Appium Screenshots & Logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: appium-mobile-screenshots-and-logs
+          path: |
+            appium-tests/screenshots/*.png
+            appium-tests/appium.log
+            appium-tests/emulator-diagnostics.log
+            appium-tests/appium-output.log
+          if-no-files-found: ignore
+          retention-days: 30
+
+  baseline-load-test:
+    name: Baseline Load Test (Excel Report)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.suite == 'all' || inputs.suite == 'load' }}
+    defaults:
+      run:
+        working-directory: load-tests
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: load-tests/package-lock.json
+
+      - name: Install Load Test dependencies
+        run: npm ci || npm install
+
+      - name: Run Baseline Load Test
+        id: load_run
+        env:
+          TARGET_BASE_URL: https://cyber-threat-system-2.onrender.com
+          TEST_EMAIL: ${{ secrets.EMPLOYEE_EMAIL }}
+          TEST_PASSWORD: ${{ secrets.EMPLOYEE_PASSWORD }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            VUS="${{ inputs.load_vus }}"
+            DURATION="${{ inputs.load_duration }}"
+          else
+            VUS="10"
+            DURATION="5"
+          fi
+          node src/runLoadTest.js --vus="$VUS" --duration="$DURATION" | tee load-output.log
+
+      - name: Publish Load Test Summary
+        if: always()
+        run: |
+          echo "### Baseline / Load Test Report" >> $GITHUB_STEP_SUMMARY
+          echo '```' >> $GITHUB_STEP_SUMMARY
+          tail -n 20 load-output.log >> $GITHUB_STEP_SUMMARY || true
+          echo '```' >> $GITHUB_STEP_SUMMARY
+
+      - name: Upload Load Test Excel Report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: load-test-excel-report
+          path: load-tests/reports/*.xlsx
+          if-no-files-found: warn
+          retention-days: 30
