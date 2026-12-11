@@ -1,0 +1,14 @@
+{
+  "name": "cti-guard-security-review",
+  "version": "1.0.0",
+  "description": "Stack-adaptive SAST, dependency, endpoint inventory, non-destructive DAST, and Excel/Markdown security report generator",
+  "main": "src/generateReports.js",
+  "scripts": {
+    "scan": "node src/generateReports.js",
+    "scan:dast": "node src/generateReports.js --dast"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "exceljs": "^4.4.0"
+  }
+}

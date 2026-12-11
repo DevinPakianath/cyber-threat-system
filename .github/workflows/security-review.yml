@@ -1,0 +1,150 @@
+name: Security Review & Dependency Scan
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+    inputs:
+      run_dast:
+        description: 'Run strictly non-destructive DAST probes against target URL'
+        required: false
+        default: false
+        type: boolean
+      target_url:
+        description: 'Approved target URL for non-destructive DAST (e.g. https://cyber-threat-system-2.onrender.com)'
+        required: false
+        default: 'https://cyber-threat-system-2.onrender.com'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-review-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  backend-security-review:
+    name: Backend SAST, Dependency & Report Pipeline
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: security-review/package-lock.json
+
+      - name: Detect Backend Technology Stack
+        id: detect_stack
+        run: |
+          if [ -f "backend/package.json" ]; then
+            echo "stack=nodejs-express" >> $GITHUB_OUTPUT
+          elif [ -f "backend/pom.xml" ] || [ -f "backend/build.gradle" ]; then
+            echo "stack=java-spring" >> $GITHUB_OUTPUT
+          elif [ -f "backend/requirements.txt" ] || [ -f "backend/pyproject.toml" ]; then
+            echo "stack=python" >> $GITHUB_OUTPUT
+          elif [ -f "backend/go.mod" ]; then
+            echo "stack=go" >> $GITHUB_OUTPUT
+          else
+            echo "stack=generic" >> $GITHUB_OUTPUT
+          fi
+
+      - name: Install security-review dependencies
+        working-directory: security-review
+        run: npm ci || npm install
+
+      - name: Install backend production dependencies (for audit context)
+        if: ${{ steps.detect_stack.outputs.stack == 'nodejs-express' }}
+        working-directory: backend
+        run: npm ci --omit=dev || npm install --omit=dev
+
+      - name: Run Semgrep SAST Scan
+        id: semgrep_scan
+        continue-on-error: true
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          python3 -m pip install --quiet semgrep || true
+          if command -v semgrep >/dev/null 2>&1; then
+            semgrep scan --config auto backend --json --output "Vulnerability Test Results/semgrep.json" || true
+          else
+            echo "Semgrep CLI unavailable" > "Vulnerability Test Results/semgrep-error.log"
+            exit 1
+          fi
+
+      - name: Run Gitleaks Secret Scan (CLI, redacted)
+        id: gitleaks_scan
+        continue-on-error: true
+        run: |
+          mkdir -p "Vulnerability Test Results" /tmp/gitleaks
+          GITLEAKS_VER="8.24.2"
+          if ! curl -fsSL "https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VER}/gitleaks_${GITLEAKS_VER}_linux_x64.tar.gz" -o /tmp/gitleaks/gitleaks.tar.gz; then
+            echo "Failed to download Gitleaks CLI v${GITLEAKS_VER}" > "Vulnerability Test Results/gitleaks-error.log"
+            exit 1
+          fi
+          tar -xzf /tmp/gitleaks/gitleaks.tar.gz -C /tmp/gitleaks
+          if ! /tmp/gitleaks/gitleaks detect --source="backend" --no-git --report-format=json --report-path="Vulnerability Test Results/gitleaks.json" --redact --exit-code 0; then
+            echo "Gitleaks CLI execution failed" > "Vulnerability Test Results/gitleaks-error.log"
+            exit 1
+          fi
+
+      - name: Run Trivy Filesystem Vulnerability Scan (JSON)
+        id: trivy_scan
+        continue-on-error: true
+        uses: aquasecurity/trivy-action@0.28.0
+        with:
+          scan-type: 'fs'
+          scan-ref: 'backend'
+          format: 'json'
+          output: 'Vulnerability Test Results/trivy-fs.json'
+
+      - name: Record Trivy Fallback Error if Output Missing
+        if: ${{ always() && steps.trivy_scan.outcome != 'success' }}
+        run: |
+          mkdir -p "Vulnerability Test Results"
+          echo "Trivy filesystem scan failed (step outcome: ${{ steps.trivy_scan.outcome }})" > "Vulnerability Test Results/trivy-error.log"
+
+      - name: Generate Security Reports & Run Optional Non-Destructive DAST
+        id: generate_reports
+        working-directory: security-review
+        env:
+          RUN_DAST: ${{ github.event_name == 'workflow_dispatch' && inputs.run_dast == true }}
+          TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          set -o pipefail
+          if [ "$RUN_DAST" = "true" ] && [ -n "$TARGET_URL" ]; then
+            node src/generateReports.js --dast --target="$TARGET_URL" | tee security-scan.log
+          else
+            node src/generateReports.js | tee security-scan.log
+          fi
+
+      - name: Publish GitHub Actions Security Summary
+        if: always()
+        run: |
+          echo "## CTI Guard Security Assessment Summary" >> $GITHUB_STEP_SUMMARY
+          echo "- Detected Stack: \`${{ steps.detect_stack.outputs.stack }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Semgrep Step: \`${{ steps.semgrep_scan.outcome }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Gitleaks Step: \`${{ steps.gitleaks_scan.outcome }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Trivy Step: \`${{ steps.trivy_scan.outcome }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "- Report Generator: \`${{ steps.generate_reports.outcome }}\`" >> $GITHUB_STEP_SUMMARY
+          echo "" >> $GITHUB_STEP_SUMMARY
+          if [ -f "Vulnerability Test Results/executive-summary.md" ]; then
+            cat "Vulnerability Test Results/executive-summary.md" >> $GITHUB_STEP_SUMMARY
+          fi
+
+      - name: Upload Security Assessment Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: security-review-reports
+          path: Vulnerability Test Results/**
+          if-no-files-found: warn
+          retention-days: 30
